@@ -58,21 +58,5 @@ in {
     jq-networks.services.firewall2.tcpOpenPorts = [cfg.bindPort];
     jq-networks.services.firewall2.udpOpenPorts = [cfg.bindPort];
 
-    jq-networks.supplemental = {
-      firewall = {
-        filterInputRules = [
-          {
-            proto = "tcp";
-            dport = "${toString cfg.bindPort}";
-            action = "ACCEPT";
-          }
-          {
-            proto = "udp";
-            dport = "${toString cfg.bindPort}";
-            action = "ACCEPT";
-          }
-        ];
-      };
-    };
   };
 }

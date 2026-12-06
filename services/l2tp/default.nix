@@ -48,17 +48,6 @@ in
       };
     };
 
-    # firewall
-    jq-networks.supplemental.firewall = mkIf cfg.openFirewall {
-      ip.filter.chains.input = {
-        rules = [
-          {
-            proto = "udp";
-            dport = [ 500 4500 ];
-            action = "ACCEPT";
-          }
-        ];
-      };
-    };
+    jq-networks.services.firewall2.udpOpenPorts = mkIf cfg.openFirewall [ 500 4500 ];
   };
 }

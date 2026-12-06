@@ -71,22 +71,13 @@ let
         networkConfig = { LinkLocalAddressing = "no"; };
       };
 
-  renderFirewall = name: tunnel: {
-    proto = "udp";
-    dport = tunnel.listenPort;
-    action = "ACCEPT";
-  };
 in {
   config = lib.mkIf cfg.enable {
     systemd.network.netdevs = lib.mapAttrs renderNetdev cfg.generatedTunnels;
     systemd.network.networks = lib.mapAttrs renderNetwork cfg.generatedTunnels;
 
-    # supplemental.networking.wireguard.tunnels = lib.mapAttrs renderTunnel cfg.generatedTunnels;
-    # firewall2
     jq-networks.services.firewall2.udpOpenPorts = lib.mapAttrsToList (name: tunnel: tunnel.listenPort) cfg.generatedTunnels;
-    jq-networks.services.firewall2.trustedInterfaces = [ "t-*" ];
-    jq-networks.supplemental.firewall.filterInputRules =
-      lib.mapAttrsToList renderFirewall cfg.generatedTunnels;
+    jq-networks.services.firewall2.forwardInterfaces = [ "t-*" ];
 
     boot.extraModulePackages =
       optional (versionOlder config.boot.kernelPackages.kernel.version "5.6")

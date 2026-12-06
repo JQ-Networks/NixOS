@@ -64,17 +64,6 @@ in
       mtg.gid = 12306;
     };
 
-    # firewall2
-    jq-networks.services.firewall2.tcpOpenPorts = [cfg.httpPort];
-
-    jq-networks.supplemental.firewall = {
-      filterInputRules = [
-        {
-          proto = "tcp";
-          dport = cfg.httpPort;
-          action = "ACCEPT";
-        }
-      ];
-    };
+    jq-networks.services.firewall2.tcpOpenPorts = [ cfg.httpPort ];
   };
 }

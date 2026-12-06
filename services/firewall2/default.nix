@@ -1,15 +1,9 @@
+# The host firewall: one nftables `inet filter` table with a default-drop
+# input and forward chain. Other modules add to it through these options or
+# by appending rules to jq-networks.supplemental.nftables.config.filter.
 { config, pkgs, lib, ... }:
 with lib;
 let
-  compositeType = with types; nullOr (either
-    (oneOf [ str ints.unsigned bool ])
-    (listOf (oneOf [ str ints.unsigned bool ])));
-
-  mkComposite = description: mkOption {
-    inherit description;
-    default = null;
-    type = compositeType;
-  };
   cfg = config.jq-networks.services.firewall2;
   ts = cfg.tailscale;
   isV6 = p: lib.hasInfix ":" p;
@@ -34,19 +28,37 @@ let
       comment = "tailnet source on non-tailscale interface";
     }
   ];
+
+  # A port, or a range such as "18061-19050".
+  ports = description: mkOption {
+    inherit description;
+    type = with types; listOf (either port str);
+    default = [ ];
+  };
+  interfaces = description: mkOption {
+    inherit description;
+    type = with types; listOf str;
+    default = [ ];
+    example = [ "t-*" ];
+  };
 in
 {
-  # simplified to just a set of rules. No more templates.
   options.jq-networks.services.firewall2 = {
-    enable = mkEnableOption "Enable nftables default rules.";
-    tcpOpenPorts = mkComposite "TCP Ports to open on INPUT";
-    udpOpenPorts = mkComposite "UDP Ports to open on INPUT";
-    trustedInterfaces = mkComposite "Allow all inbound from these interfaces.";
-    wanInterface = mkOption {
-      type = types.str;
-      default = "";
-      description = "Add nat to outbound traffic.";
-    };
+    enable = mkEnableOption "the nftables host firewall";
+    tcpOpenPorts = ports "TCP ports open to everyone on input.";
+    udpOpenPorts = ports "UDP ports open to everyone on input.";
+    trustedInterfaces = interfaces ''
+      Fully trusted interfaces: everything arriving on them is accepted, both
+      for this host (input) and for forwarding.
+    '';
+    forwardInterfaces = interfaces ''
+      Interfaces whose traffic may be forwarded (routed through this host to
+      anywhere). Input from them still goes through the input chain.
+    '';
+    mssClampInterfaces = interfaces ''
+      Clamp the MSS of TCP SYNs forwarded out of these interfaces to the route
+      MTU (PPPoE and other reduced-MTU uplinks).
+    '';
     tailscale = {
       enable = mkEnableOption ''
         owning tailscale's netfilter rules here. tailscaled is switched to
@@ -88,10 +100,6 @@ in
     {
       assertion = !ts.enable || ts.prefixes != [ ];
       message = "firewall2.tailscale.prefixes must list the tailnet's prefixes.";
-    }
-    {
-      assertion = (config.services.ferm.enable == false);
-      message = "Ferm is not disable!";
     }
   ];
   config.jq-networks.supplemental.nftables =
@@ -135,6 +143,11 @@ in
                 }
               ] ++ tsAntiSpoof ++ [
                 {
+                  iifname = cfg.trustedInterfaces;
+                  action = "accept";
+                  comment = "trusted interfaces";
+                }
+                {
                   "udp dport" = if ts.enable then ts.port else null;
                   action = "accept";
                   comment = "tailscale direct connections";
@@ -172,16 +185,16 @@ in
               policy = "drop";
               rules = [
                 {
-                  oifname = cfg.wanInterface;
+                  oifname = cfg.mssClampInterfaces;
                   "tcp flags" = "syn";
                   "tcp option" = "maxseg size";
                   action = "set rt mtu";
                 }
               ] ++ tsAntiSpoof ++ [
                 {
-                  iifname = cfg.trustedInterfaces;
+                  iifname = cfg.trustedInterfaces ++ cfg.forwardInterfaces;
                   action = "accept";
-                  comment = "Allow wireguard outbound";
+                  comment = "forwarding from trusted and forward interfaces";
                 }
                 {
                   "ct state" = [ "related" "established" ];

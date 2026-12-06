@@ -159,12 +159,12 @@ in
       }
     ) cfg.config;
 
-    jq-networks.supplemental.firewall.ip6.filter.chains.input.rules = [
+    # DHCPv6 replies for prefix delegation.
+    jq-networks.supplemental.nftables.config.filter.chains.input.rules = [
       {
-        proto = "udp";
-        dport = [546 547];
-        interface = mapAttrsToList (key: value: value.ifName) cfg.config;
-        action = "ACCEPT";
+        iifname = mapAttrsToList (key: value: value.ifName) cfg.config;
+        "udp dport" = [ 546 547 ];
+        action = "accept";
       }
     ];
   };

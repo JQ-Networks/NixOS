@@ -14,16 +14,7 @@ in {
     };
   };
   config = mkIf cfg.enable {
-    # firewall2
-    jq-networks.services.firewall2.tcpOpenPorts = [cfgRsync.port];
-
-    jq-networks.supplemental.firewall = {
-      filterInputRules = [{
-        proto = "tcp";
-        dport = with cfgTransmission; "${toString cfgRsync.port}";
-        action = "ACCEPT";
-      }];
-    };
+    jq-networks.services.firewall2.tcpOpenPorts = [ cfgRsync.port ];
 
     services.rsyncd = {
       enable = true;

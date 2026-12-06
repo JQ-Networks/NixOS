@@ -90,39 +90,6 @@ in {
       }
     ];
 
-    jq-networks.supplemental = {
-
-      firewall = {
-        filterInputRules = [
-          {
-            proto = "udp";
-            dport = with cfg_transmission;
-              "${toString peer-port-random-low}:${
-                toString peer-port-random-high
-              }";
-            action = "ACCEPT";
-          }
-          {
-            proto = "tcp";
-            dport = with cfg_transmission;
-              "${toString peer-port-random-low}:${
-                toString peer-port-random-high
-              }";
-            action = "ACCEPT";
-          }
-          {
-            proto = "tcp";
-            dport = with cfg_transmission; "${toString peerPort}";
-            action = "ACCEPT";
-          }
-          {
-            proto = "udp";
-            dport = with cfg_transmission; "${toString peerPort}";
-            action = "ACCEPT";
-          }
-        ];
-      };
-    };
   };
 
 }
